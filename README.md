@@ -28,11 +28,10 @@ Open `meteor/config.py` and change these lines (default: Fano, Italy):
 
 ```python
 STATION_NAME = "Rome, Italy"
-STATION_LAT = 43.843      # degrees, positive = North
-STATION_LON = 13.019      # degrees, positive = East
+STATION_LAT = 41.896      # degrees, positive = North
+STATION_LON = 12.473      # degrees, positive = East
 STATION_ELEV_M = 12       # metres above sea level
 ```
-
 Tip: right-click a spot in Google Maps or OpenStreetMap to read its latitude
 and longitude. That's the only thing pass prediction needs.
 
