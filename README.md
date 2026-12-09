@@ -27,7 +27,7 @@ Check that the dongle is seen (with it plugged in): `rtl_test` should say
 Open `meteor/config.py` and change these lines (default: Fano, Italy):
 
 ```python
-STATION_NAME = "Fano, Italy"
+STATION_NAME = "Rome, Italy"
 STATION_LAT = 43.843      # degrees, positive = North
 STATION_LON = 13.019      # degrees, positive = East
 STATION_ELEV_M = 12       # metres above sea level
