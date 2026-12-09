@@ -1,4 +1,4 @@
-# meteor-rx: a Meteor-M2 LRPT weather satellite receiver
+# satellite-rx: a Meteor-M2 LRPT weather satellite receiver
 
 A receiver for the Russian Meteor-M2 3 and Meteor-M2 4 weather satellites
 (LRPT, 137.9 MHz, QPSK 72k), written from scratch in Python / NumPy / SciPy.
