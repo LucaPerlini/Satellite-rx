@@ -4,6 +4,12 @@ A receiver for the Russian Meteor-M2 3 and Meteor-M2 4 weather satellites
 (LRPT, 137.9 MHz, OQPSK/QPSK 72k), written from scratch in Python / NumPy / SciPy.
 It turns a recording of the radio signal (IQ) into weather images.
 
+![Italy and the central Mediterranean seen by Meteor-M2 4](docs/example_map.png)
+
+*My own reception: Meteor-M2 4, 27 December 2026, 14:20 local time, with an
+RTL-SDR. The coastlines and borders are drawn by the program. The grey bands
+are parts where the signal faded.*
+
 ```
 RTL-SDR -> IQ .wav -> resample, matched filter, carrier, timing, tracking
         -> Viterbi, sync, Reed-Solomon -> packets -> images (PNG)
