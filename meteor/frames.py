@@ -120,6 +120,63 @@ def decode_all_frames(soft, rotation, swap):
     return [good[k] for k in sorted(good)], stats
 
 
+def decode_frames_smart(soft, rotation, swap, viterbi=None):
+    """Same result as decode_all_frames, less work.
+
+    decode_all_frames runs the (slow) Viterbi decoder twice over the WHOLE
+    stream: once with `rotation` and once with `rotation + 1`, to survive
+    90 degree cycle slips. But a slip only damages the frames after it, until
+    the loop slips back. So here we:
+      1. decode everything once with `rotation`,
+      2. look which frame slots are missing,
+      3. decode again with `rotation + 1` ONLY around those missing frames.
+    On a clean pass step 3 costs almost nothing.
+
+    (Why not differential decoding? Some satellites encode the data
+    differentially, which makes the phase ambiguity disappear. Meteor's
+    72k mode does not: tried on the sample, it finds 0 sync words.)"""
+    from meteor.fec import fix_ambiguity, viterbi_decode
+    good = {}
+    stats = dict(tried=0, ok=0, fixed_bytes=0, from_slip=0)
+
+    def try_frames(bits, offset, from_slip):
+        for start, inverted in find_cadus(bits):
+            slot = int(round((start + offset) / CADU_BITS))
+            if slot in good:
+                continue
+            stats["tried"] += 1
+            frame, rs = decode_cadu(bits, start, inverted)
+            if min(rs) >= 0:
+                good[slot] = frame
+                stats["ok"] += 1
+                stats["fixed_bytes"] += sum(rs)
+                stats["from_slip"] += from_slip
+
+    # 1. whole stream, main rotation (1 bit out per symbol in)
+    try_frames(viterbi_decode(fix_ambiguity(soft, rotation, swap)), 0, 0)
+
+    # 2. missing slots, grouped into runs of consecutive slots
+    expected = len(soft) // CADU_BITS
+    missing = [k for k in range(expected + 1) if k not in good]
+    runs = []
+    for k in missing:
+        if runs and k == runs[-1][1] + 1:
+            runs[-1][1] = k
+        else:
+            runs.append([k, k])
+
+    # 3. re-decode each run (+1 frame on each side) with the other rotation
+    other = (rotation + 1) % 4
+    for a, b in runs:
+        s0 = max(0, (a - 1) * CADU_BITS)
+        s1 = min(len(soft), (b + 2) * CADU_BITS)
+        piece = fix_ambiguity(soft[s0:s1], other, swap)
+        try_frames(viterbi_decode(piece), s0, 1)
+
+    stats["expected"] = expected
+    return [good[k] for k in sorted(good)], stats
+
+
 # ---------------------------------------------------------------------------
 # VCDU -> packets
 # ---------------------------------------------------------------------------

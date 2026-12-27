@@ -4,11 +4,14 @@
     python -m meteor passes                                    # list next passes
     python -m meteor auto                                      # wait, record, decode (loop)
     python -m meteor record --at 18:42 --minutes 12            # manual recording
+    python -m meteor check recordings/x.wav                    # is there a signal?
+    python -m meteor gain                                      # test the gain tuning
 
 Add -h to any command for its options, e.g.  python -m meteor auto -h
 """
 import argparse
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -29,6 +32,17 @@ def find_satellite(name):
     return sats[0]
 
 
+def satellite_of(args):
+    """The satellite given with --sat, or read from a file name made by
+    `auto`/`record` (20261227_1420_METEOR-M2-4.wav). None if unknown."""
+    if args.sat:
+        return find_satellite(args.sat)
+    for s in config.SATELLITES:
+        if s["name"].replace(" ", "-") in os.path.basename(args.wav):
+            return s
+    return None
+
+
 def wait_until(when, what):
     """Sleep until the UTC datetime `when`, printing a countdown now and then."""
     while True:
@@ -40,26 +54,79 @@ def wait_until(when, what):
         time.sleep(min(left, 600 if left > 1200 else 60))   # Ctrl+C to stop
 
 
-def record_and_decode(sat, seconds, decode=True):
-    """Record `seconds` at the satellite's frequency, then decode the file."""
+def record_and_decode(sat, seconds, decode=True, gain=None, force=False):
+    """Record `seconds` at the satellite's frequency, check that there is a
+    signal, decode, and notify. gain=None: choose it now (gain.py)."""
     from meteor.capture import record_wav
+    from meteor.gain import choose_gain
+    from meteor.detect import signal_strength
     from meteor.pipeline import decode_file
+    from meteor.notify import notify, pass_summary
+    if gain is None:
+        gain = choose_gain(sat["freq_hz"])
     os.makedirs(config.RECORDINGS_DIR, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M")
     sat_tag = sat["name"].replace(" ", "-")
     path = os.path.join(config.RECORDINGS_DIR, f"{stamp}_{sat_tag}.wav")
-    print(f"Recording {sat['name']} at {sat['freq_hz']/1e6:.4f} MHz for {seconds/60:.1f} min")
-    record_wav(path, sat["freq_hz"], seconds)
-    if decode:
-        decode_file(path, symbol_rate=sat["symbol_rate"])
+    start = datetime.now(timezone.utc)
+    print(f"Recording {sat['name']} at {sat['freq_hz']/1e6:.4f} MHz for "
+          f"{seconds/60:.1f} min, gain {gain} dB")
+    record_wav(path, sat["freq_hz"], seconds, gain)
+    if not decode:
+        notify("Pass recorded", f"{sat['name']} -> {path}")
+        return
+    # quick check before spending minutes on decoding (detect.py)
+    db, _ = signal_strength(path, sat=sat)
+    print(f"Signal check: {db:.1f} dB (need {config.SIGNAL_MIN_DB} dB)")
+    if db < config.SIGNAL_MIN_DB and not force:
+        print("No Meteor signal in this recording, not decoding. "
+              f"(decode it anyway: python -m meteor decode {path} --sat '{sat['name']}')")
+        notify("Pass: no signal", f"{sat['name']}, {db:.0f} dB. Recording kept: {path}")
+        return
+    summary = decode_file(path, sat=sat, pass_start=start)
+    notify("Pass decoded", pass_summary(summary))
 
 
 # --- the commands ----------------------------------------------------------
 
 def cmd_decode(args):
     from meteor.pipeline import decode_file
-    rate = find_satellite(args.sat)["symbol_rate"] if args.sat else config.SYMBOL_RATE
-    decode_file(args.wav, symbol_rate=rate, start_s=args.start, duration_s=args.duration)
+    sat = satellite_of(args)
+    if sat and args.modulation:
+        # qpsk = the old Meteor-M2, whose clock runs on Moscow time
+        sat = dict(sat, modulation=args.modulation,
+                   clock_h=3 if args.modulation == "qpsk" else 0)
+    pass_start = None
+    if args.date:                       # "2026-12-09" or "2026-12-09 20:50" (UTC)
+        fmt = "%Y-%m-%d %H:%M" if " " in args.date else "%Y-%m-%d"
+        pass_start = datetime.strptime(args.date, fmt).replace(tzinfo=timezone.utc)
+        if " " not in args.date:
+            pass_start += timedelta(hours=12)
+    else:                               # from a file name like 20261209_2050_...
+        m = re.match(r"(\d{8}_\d{4})", os.path.basename(args.wav))
+        if m:
+            pass_start = datetime.strptime(m.group(1), "%Y%m%d_%H%M").astimezone(timezone.utc)
+    recipes = args.rgb.split(",") if args.rgb else None
+    if args.time_offset is not None:
+        config.GEOREF_TIME_OFFSET_S = args.time_offset
+    decode_file(args.wav, sat=sat, start_s=args.start, duration_s=args.duration,
+                pass_start=pass_start, recipes=recipes,
+                time_known=not (args.date and " " not in args.date))
+
+
+def cmd_gain(args):
+    from meteor.gain import tune_gain
+    tune_gain(find_satellite(args.sat)["freq_hz"])
+
+
+def cmd_check(args):
+    from meteor.detect import signal_strength
+    sat = satellite_of(args)
+    db, pieces = signal_strength(args.wav, sat=sat)
+    for t, d in pieces:
+        print(f"  at {t:6.0f} s: {d:5.1f} dB")
+    verdict = "signal" if db >= config.SIGNAL_MIN_DB else "no signal"
+    print(f"best {db:.1f} dB -> {verdict} (limit {config.SIGNAL_MIN_DB} dB)")
 
 
 def cmd_passes(args):
@@ -87,9 +154,20 @@ def cmd_auto(args):
         p = coming[0]
         print(f"\nNext: {p['sat']['name']}, {local(p['aos'])} -> {local(p['los'])[-8:]}, "
               f"max elevation {p['max_elev']:.0f} deg")
+        # tune the gain a minute before the pass (satellite not up yet)
+        wait_until(p["aos"] - timedelta(seconds=60), "pass starts in 1 min,")
+        from meteor.gain import choose_gain
+        gain = choose_gain(p["sat"]["freq_hz"])
         wait_until(p["aos"], "pass starts")
         seconds = (p["los"] - datetime.now(timezone.utc)).total_seconds()
-        record_and_decode(p["sat"], seconds, decode=not args.no_decode)
+        try:
+            record_and_decode(p["sat"], seconds, decode=not args.no_decode, gain=gain)
+        except Exception as e:                     # keep going with the next pass
+            print(f"ERROR during this pass: {e}")
+            from meteor.notify import notify
+            notify("Pass failed", f"{p['sat']['name']}: {e}")
+            print("Trying again in 30 s. Check the dongle: unplug it, plug it back in.")
+            time.sleep(30)
         if args.once:
             break
 
@@ -102,7 +180,7 @@ def cmd_record(args):
         if start < datetime.now().astimezone():
             start += timedelta(days=1)                  # that time today is past: tomorrow
         wait_until(start.astimezone(timezone.utc), "recording starts")
-    record_and_decode(sat, args.minutes * 60, decode=not args.no_decode)
+    record_and_decode(sat, args.minutes * 60, decode=not args.no_decode, force=args.force)
 
 
 def main():
@@ -114,8 +192,26 @@ def main():
     p.add_argument("wav", help="stereo IQ wav (left = I, right = Q)")
     p.add_argument("--start", type=float, default=0, help="start at this second")
     p.add_argument("--duration", type=float, default=None, help="decode only this many seconds")
-    p.add_argument("--sat", help="use this satellite's symbol rate from config.py")
+    p.add_argument("--sat", help="which satellite (symbol rate, and orbit for the map)")
+    p.add_argument("--modulation", choices=["qpsk", "oqpsk"],
+                   help="overrides the satellite's own (config.SATELLITES)")
+    p.add_argument("--date", help="UTC date of the pass for the map, e.g. 2026-12-09 "
+                   "(read from the file name if it starts with YYYYMMDD_HHMM)")
+    p.add_argument("--time-offset", type=float, help="seconds to shift the map along "
+                   "the track (overrides config.GEOREF_TIME_OFFSET_S)")
+    p.add_argument("--rgb", help="RGB recipes, comma separated, e.g. composite,thermal "
+                   "(default: config.RGB_RECIPES)")
     p.set_defaults(func=cmd_decode)
+
+    p = sub.add_parser("check", help="quick test: is there a Meteor signal in a .wav?")
+    p.add_argument("wav")
+    p.add_argument("--sat", help="which satellite, e.g. 'M2 4' (default: read "
+                   "from the file name)")
+    p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("gain", help="test the automatic gain choice (dongle needed)")
+    p.add_argument("--sat", default=config.SATELLITES[0]["name"])
+    p.set_defaults(func=cmd_gain)
 
     p = sub.add_parser("passes", help="list the next passes over your station")
     p.add_argument("--hours", type=float, default=24)
@@ -132,6 +228,7 @@ def main():
     p.add_argument("--sat", default=config.SATELLITES[0]["name"],
                    help="which satellite profile (frequency, symbol rate)")
     p.add_argument("--no-decode", action="store_true", help="only record")
+    p.add_argument("--force", action="store_true", help="decode even if the signal check fails")
     p.set_defaults(func=cmd_record)
 
     args = ap.parse_args()

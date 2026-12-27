@@ -39,15 +39,20 @@ HORIZON_DEG = 0           # record from when the satellite rises above this
 #                 (orbit data) from the internet
 #   freq_hz     : downlink centre frequency
 #   symbol_rate : LRPT symbol rate (72000 normal, 80000 on some days)
+#   modulation  : "oqpsk" for M2 3 and M2 4, "qpsk" for the old Meteor-M2
+#   clock_h     : hours its time stamps are ahead of UTC (0 for M2 3 and
+#                 M2 4, 3 = Moscow time for the old Meteor-M2). For the map.
 #   enabled     : False = ignore this satellite
 # The Russian operators sometimes switch a satellite to 137.1 MHz or to
 # 80k mode, or turn LRPT off. If passes stop decoding, check the current
 # status (see README) and edit freq_hz / symbol_rate here.
 SATELLITES = [
     dict(name="METEOR-M2 3", norad_id=57166, freq_hz=137_900_000,
-         symbol_rate=72000, enabled=True),
+         symbol_rate=72000, modulation="oqpsk", clock_h=0,
+         enabled=True),
     dict(name="METEOR-M2 4", norad_id=59051, freq_hz=137_900_000,
-         symbol_rate=72000, enabled=True),
+         symbol_rate=72000, modulation="oqpsk", clock_h=0,
+         enabled=True),
 ]
 
 
@@ -57,8 +62,35 @@ SATELLITES = [
 SDR_SAMPLE_RATE = 1_500_000   # rate rtl_sdr records at (one the dongle handles well)
 DECIMATION = 8                # low-pass filter, then keep 1 sample out of 8:
 WAV_SAMPLE_RATE = SDR_SAMPLE_RATE // DECIMATION   # = 187 500 Hz, like the sample file
-SDR_GAIN = 40                 # tuner gain in dB. 0 = automatic gain.
 SDR_PPM = 0                   # frequency error of your dongle (0 is fine for TCXO dongles)
+
+# Gain: "tune" = measure before each pass and pick the best gain
+# (meteor/gain.py), a number = fixed gain in dB, 0 = the dongle's own AGC.
+SDR_GAIN = "tune"
+GAIN_FALLBACK = 40            # used if tuning fails
+
+# ===========================================================================
+# Decoding and pictures
+# ===========================================================================
+CHUNK_S = 60                  # decode this many seconds at a time. Smaller =
+                              # less RAM (30 s -> ~0.9 GB, 60 s -> ~1.6 GB)
+FILL_GAPS = True              # fill pieces lost with missing frames
+FILL_MAX_LINES = 4            # interpolate gaps up to 4 lines (32 rows, ~5 s);
+                              # longer gaps are painted flat grey, not invented
+RGB_RECIPES = ["composite", "natural", "vegetation", "day_clouds", "thermal"]
+                              # which RGB pictures to make (meteor/products.py
+                              # explains each). Ones whose channels are missing
+                              # are skipped automatically.
+MAKE_MAP = True               # also make map versions (needs satellite + date)
+MAP_PRODUCTS = ["composite", "thermal"]   # which pictures get a map (any
+                              # recipe name, or e.g. "channel_68")
+GEOREF_TIME_OFFSET_S = 0      # shift the image time if coastlines sit too far
+                              # north/south (+ = image later along the track)
+SIGNAL_MIN_DB = 14            # `auto` decodes a recording only if the signal
+                              # check finds at least this much (meteor/detect.py:
+                              # pure noise ~11 dB, M2 3 / M2 4 decode from ~15 dB)
+NOTIFY = True                 # desktop notification + line in output/passes.txt
+TLE_MAX_AGE_H = 12            # re-download orbit data when older than this
 
 # Where things are saved
 RECORDINGS_DIR = os.path.join(PROJECT_ROOT, "recordings")  # captured .wav files

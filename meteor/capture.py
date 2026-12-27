@@ -13,6 +13,7 @@ How it works:
   The result is the same format as your sample recording
   (stereo wav, left = I, right = Q, 187500 Hz), so load_iq reads it.
 """
+import os
 import shutil
 import subprocess
 import time
@@ -21,28 +22,29 @@ import numpy as np
 from scipy.signal import firwin, lfilter
 
 from meteor.config import (SDR_SAMPLE_RATE, DECIMATION, WAV_SAMPLE_RATE,
-                           SDR_GAIN, SDR_PPM)
+                           SDR_PPM)
 
 BLOCK = SDR_SAMPLE_RATE // 10       # samples handled at a time (0.1 s);
                                     # a multiple of DECIMATION, see below
 
 
-def rtl_sdr_command(freq_hz, n_samples):
+def rtl_sdr_command(freq_hz, n_samples, gain):
     """The rtl_sdr command line. You can paste it in a terminal to test it
     (replace the final '-' with a file name)."""
     cmd = ["rtl_sdr",
            "-f", str(int(freq_hz)),          # centre frequency (Hz)
            "-s", str(SDR_SAMPLE_RATE),       # sample rate
            "-n", str(int(n_samples))]        # stop after this many samples
-    if SDR_GAIN:                             # no -g = automatic gain
-        cmd += ["-g", str(SDR_GAIN)]
+    if gain:                                 # no -g = the dongle's automatic gain
+        cmd += ["-g", str(gain)]
     if SDR_PPM:
         cmd += ["-p", str(SDR_PPM)]
     return cmd + ["-"]                       # "-" = write samples to stdout
 
 
-def record_wav(path, freq_hz, seconds):
-    """Record `seconds` of IQ at freq_hz into the stereo .wav `path`."""
+def record_wav(path, freq_hz, seconds, gain):
+    """Record `seconds` of IQ at freq_hz into the stereo .wav `path`.
+    gain: tuner gain in dB (0 = automatic), see gain.py."""
     if shutil.which("rtl_sdr") is None:
         raise RuntimeError("rtl_sdr not found. Install it: sudo apt install rtl-sdr")
 
@@ -52,7 +54,7 @@ def record_wav(path, freq_hz, seconds):
     state = np.zeros(len(taps) - 1, complex)   # filter memory between blocks
 
     n_total = int(seconds * SDR_SAMPLE_RATE)
-    cmd = rtl_sdr_command(freq_hz, n_total)
+    cmd = rtl_sdr_command(freq_hz, n_total, gain)
     print("  running:", " ".join(cmd))
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
 
@@ -91,6 +93,7 @@ def record_wav(path, freq_hz, seconds):
 
     got_s = n_done / SDR_SAMPLE_RATE
     if got_s < 1:
+        os.remove(path)                          # don't keep an empty recording
         raise RuntimeError("rtl_sdr gave no samples. Is the dongle plugged in? "
                            "(try: rtl_test)")
     if got_s < 0.95 * seconds:

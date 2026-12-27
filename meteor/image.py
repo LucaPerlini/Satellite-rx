@@ -152,7 +152,10 @@ def build_images(packets, apids=(64, 65, 66, 67, 68, 69)):
     Row (which 8-pixel line): from the packet's time stamp - all packets of
     one line carry the same time, and lines are ~1.23 s apart.
     Column: from the MCU id (first byte of the data).
-    Returns {apid: image (H, 1568) uint8} and decode statistics."""
+    Returns {apid: image (H, 1568) uint8} and decode statistics.
+    stats["received"][apid] says which pieces arrived: a (lines, 14) array
+    of True/False, one entry per packet (8 rows x 112 pixels). products.py
+    uses it to fill the pieces that were lost."""
     img_pk = [p for p in packets if p["apid"] in apids and len(p["data"]) > 6]
     if not img_pk:
         return {}, dict(ok=0, bad=0)
@@ -160,7 +163,7 @@ def build_images(packets, apids=(64, 65, 66, 67, 68, 69)):
     line_ms = np.median(np.diff(times)) if len(times) > 1 else 1232
     t0 = times[0]
     n_lines = int(round((times[-1] - t0) / line_ms)) + 1
-    images, stats = {}, dict(ok=0, bad=0)
+    images, stats = {}, dict(ok=0, bad=0, received={})
     for p in img_pk:
         mcu_id, q = p["data"][0], p["data"][5]
         if mcu_id + MCU_PER_PACKET > MCU_PER_LINE or q == 0:
@@ -174,4 +177,7 @@ def build_images(packets, apids=(64, 65, 66, 67, 68, 69)):
         img = images.setdefault(p["apid"], np.zeros((8 * n_lines, WIDTH), np.uint8))
         row = int(round((p["ms"] - t0) / line_ms)) * 8
         img[row:row + 8, mcu_id * 8:mcu_id * 8 + pix.shape[1]] = pix
+        got = stats["received"].setdefault(
+            p["apid"], np.zeros((n_lines, MCU_PER_LINE // MCU_PER_PACKET), bool))
+        got[row // 8, mcu_id // MCU_PER_PACKET] = True
     return images, stats
