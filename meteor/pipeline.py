@@ -38,8 +38,8 @@ from meteor.resample import resample_to_sps
 from meteor.carrier import coarse_freq_offset
 from meteor.timing import to_2sps
 from meteor.tracking import evm
-from meteor.fast import gardner_timing_fast, dd_carrier_tracking_fast, \
-    derotate_lowmem, matched_filter_lowmem
+from meteor.compiled import gardner_timing, dd_carrier_tracking
+from meteor.fast import derotate_lowmem, matched_filter_lowmem
 from meteor.fec import qpsk_soft_bits
 from meteor.frames import find_ambiguity, decode_frames_smart, parse_vcdu, \
     PacketAssembler, parse_packet
@@ -67,14 +67,14 @@ def decode_chunk(iq, fs, symbol_rate, log=print, modulation="qpsk"):
     with the numbers for the log (EVM, frames...)."""
     if modulation == "oqpsk":                 # M2 3 and M2 4, see oqpsk.py
         return decode_chunk_oqpsk(iq, fs, symbol_rate, log)
-    # --- steps 1-5: your DSP chain (fast / low-memory copies, see fast.py) -
+    # --- steps 1-5: your DSP chain (compiled / low-memory copies) ---------
     iq, fs = resample_to_sps(iq, fs, symbol_rate, config.OUT_SPS)
     iq = matched_filter_lowmem(iq, config.OUT_SPS, beta=0.6, span=16)
     f_off = coarse_freq_offset(iq, fs)
     iq = derotate_lowmem(iq, fs, f_off)       # = derotate, less memory
-    symbols = gardner_timing_fast(to_2sps(iq, config.OUT_SPS), mu_gain=0.01)
+    symbols = gardner_timing(to_2sps(iq, config.OUT_SPS), mu_gain=0.01)
     del iq
-    symbols = dd_carrier_tracking_fast(symbols, alpha=0.01, beta=0.00005)
+    symbols = dd_carrier_tracking(symbols, alpha=0.01, beta=0.00005)
     info = dict(evm=evm(symbols), freq_offset=f_off, ok=0,
                 expected=len(symbols) // 8192, from_slip=0)
 

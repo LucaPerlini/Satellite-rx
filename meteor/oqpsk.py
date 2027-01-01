@@ -204,7 +204,7 @@ def decode_oqpsk_frames(soft):
     We do not know which arm (I or Q) comes first nor its sign, so we try
     the cases on a short piece, then decode everything with those that show
     sync words (more than one, if the phase slipped during the recording)."""
-    from meteor.fec import viterbi_decode
+    from meteor.compiled import viterbi_decode
     from meteor.frames import (already_have, asm_correlation, find_cadus,
                                decode_cadu, CADU_BITS)
     i, q = soft[:, 0], soft[:, 1]

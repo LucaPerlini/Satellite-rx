@@ -25,7 +25,8 @@ def asm_correlation(bits):
 def find_ambiguity(soft, n_test=50000):
     """Try all 8 phase/swap cases on a short piece; return (rotation, swap)
     giving the most sync words, plus how many were found."""
-    from meteor.fec import fix_ambiguity, viterbi_decode
+    from meteor.compiled import viterbi_decode
+    from meteor.fec import fix_ambiguity
     mid = max(0, len(soft) // 2 - n_test // 2)     # middle = strongest signal
     piece = soft[mid:mid + n_test]
     best = (0, False, -1)
@@ -108,7 +109,8 @@ def decode_all_frames(soft, rotation, swap):
     together they cover all 4 phases, and each frame is kept from whichever
     version passes Reed-Solomon.
     Returns (frames in time order, stats dict)."""
-    from meteor.fec import fix_ambiguity, viterbi_decode
+    from meteor.compiled import viterbi_decode
+    from meteor.fec import fix_ambiguity
     good = {}                                   # start position -> frame bytes
     stats = dict(tried=0, ok=0, fixed_bytes=0)
     for rot in (rotation, (rotation + 1) % 4):
@@ -142,7 +144,8 @@ def decode_frames_smart(soft, rotation, swap, viterbi=None):
     differentially, which makes the phase ambiguity disappear. The QPSK
     signal of the sample recording does not: 0 sync words that way. M2 3
     and M2 4 do, see undo_differential in oqpsk.py.)"""
-    from meteor.fec import fix_ambiguity, viterbi_decode
+    from meteor.compiled import viterbi_decode
+    from meteor.fec import fix_ambiguity
     good = {}
     stats = dict(tried=0, ok=0, fixed_bytes=0, from_slip=0)
 
