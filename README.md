@@ -5,6 +5,8 @@ and Meteor-M2 4 (LRPT, 137.9 MHz) into pictures and maps. It is Python with NumP
 and SciPy, and the whole chain from radio samples to pixels is in this repository:
 there is no GNU Radio and no ready-made decoder behind it.
 
+I built this with the help of an AI assistant.
+
 ![Italy and the central Mediterranean seen by Meteor-M2 4](docs/example_map.png)
 
 *My own reception: Meteor-M2 4, 27 December 2026, 14:20 local time, with an RTL-SDR
