@@ -27,6 +27,7 @@ from scipy.ndimage import map_coordinates
 from PIL import Image, ImageDraw
 
 from meteor import config
+from meteor.image import line_period
 
 R_EARTH = 6371.0                   # km (a sphere is good enough here)
 SCAN_HALF_ANGLE = 53.5             # degrees, nadir to the image edge (fitted to
@@ -47,7 +48,7 @@ def row_times(packets, n_rows, pass_start, clock_h=0):
     The packets only know the time of day, the date comes from pass_start.
     clock_h: hours the satellite's clock is ahead of UTC (config.SATELLITES)."""
     ms = np.unique([p["ms"] for p in packets if 64 <= p["apid"] <= 69])
-    line_ms = np.median(np.diff(ms)) if len(ms) > 1 else 1232
+    line_ms = line_period(ms)
     t_first = ms[0] + config.GEOREF_TIME_OFFSET_S * 1000
     # date: the day (yesterday/today/tomorrow) that puts the pass closest to
     # pass_start, which also handles passes around midnight

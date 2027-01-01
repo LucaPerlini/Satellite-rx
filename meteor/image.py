@@ -102,11 +102,11 @@ def decode_mcus(payload, q):
     """Decode the 14 blocks of one packet -> array (8, 112) of pixels,
     or None if the data is broken."""
     bits = np.unpackbits(np.frombuffer(payload, np.uint8))
-    bits = np.concatenate([bits, np.zeros(32, np.uint8)])
+    bits = np.concatenate([bits, np.zeros(64, np.uint8)])      # room to read past the end
     # window[p] = the 16 bits starting at bit p, as a number (fast 'peek')
     weights = 1 << np.arange(15, -1, -1)
     window = np.lib.stride_tricks.sliding_window_view(bits, 16) @ weights
-    nbits = len(bits) - 32
+    nbits = len(bits) - 64
 
     def take(n):                                  # read n raw bits
         nonlocal pos
@@ -129,6 +129,8 @@ def decode_mcus(payload, q):
         zz[0] = dc
         k = 1
         while k < 64:                             # AC coefficients
+            if pos >= nbits:                      # data ended in mid-block
+                return None
             w = window[pos]
             s = AC_SYM[w]
             if s < 0:
@@ -147,6 +149,18 @@ def decode_mcus(payload, q):
     return np.clip(blocks, 0, 255).transpose(1, 0, 2).reshape(8, 8 * MCU_PER_PACKET)
 
 
+def line_period(times):
+    """Milliseconds from one image line (8 rows) to the next, measured from
+    the time stamps (sorted). The camera scans 6.5 rows per second, so about
+    8 / 6.5 s = 1231 ms. The stamps move in steps of 4 ms (1228, 1232, 1232...),
+    so the usual distance between two of them, 1232, is a little too long
+    (1231.1 measured): after 700 lines the error adds up to half a line. The
+    total time divided by the number of lines is exact enough."""
+    about = 8000 / 6.5
+    n_lines = round((times[-1] - times[0]) / about)
+    return (times[-1] - times[0]) / n_lines if n_lines else about
+
+
 def build_images(packets, apids=(64, 65, 66, 67, 68, 69)):
     """Place every decoded packet in its channel image.
     Row (which 8-pixel line): from the packet's time stamp - all packets of
@@ -160,7 +174,7 @@ def build_images(packets, apids=(64, 65, 66, 67, 68, 69)):
     if not img_pk:
         return {}, dict(ok=0, bad=0)
     times = np.unique([p["ms"] for p in img_pk])
-    line_ms = np.median(np.diff(times)) if len(times) > 1 else 1232
+    line_ms = line_period(times)
     t0 = times[0]
     n_lines = int(round((times[-1] - t0) / line_ms)) + 1
     images, stats = {}, dict(ok=0, bad=0, received={})

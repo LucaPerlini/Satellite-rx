@@ -65,3 +65,34 @@ def test_pass_across_midnight_stays_in_order():
                for i in range(100)]
     ms = [p["ms"] for p in clean_packets(packets)]
     assert len(ms) == 100 and np.all(np.diff(ms) == 1231)
+
+
+def test_damaged_packets_are_refused_not_fatal():
+    """Cut a packet short anywhere: the answer must be None or a picture,
+    never an error (one error used to stop the whole decode)."""
+    data = encode_mcus(sample_picture(1)[:, :112], 80)
+    for length in range(1, len(data)):
+        decode_mcus(data[:length], 80)
+    rng = np.random.default_rng(0)
+    for _ in range(300):
+        decode_mcus(rng.bytes(60), 80)
+
+
+def test_every_line_of_a_long_pass_gets_its_own_place():
+    """15 minutes = 730 lines. The satellite's stamps move in steps of 4 ms."""
+    small = encode_mcus(np.full((8, 112), 200, np.uint8), 80)
+    header = bytes([0, 0, 0, 0, 0, 80])
+    packets = [dict(apid=64, ms=int(40_000_000 + k * 8000 / 6.5) // 4 * 4,
+                    data=header + small) for k in range(730)]
+    images, stats = build_images(packets)
+    assert images[64].shape[0] == 8 * 730
+    assert stats["received"][64][:, 0].all()
+
+
+def test_weak_pass_with_few_lines_keeps_the_spacing():
+    """Only every second line arrives: the holes must stay holes."""
+    small = encode_mcus(np.full((8, 112), 200, np.uint8), 80)
+    packets = [dict(apid=64, ms=40_000_000 + round(k * 8000 / 6.5),
+                    data=bytes([0, 0, 0, 0, 0, 80]) + small) for k in range(0, 20, 2)]
+    images, _ = build_images(packets)
+    assert images[64].shape[0] == 8 * 19
