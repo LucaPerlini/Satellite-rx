@@ -27,26 +27,7 @@ frame is recovered. That is the error correction at work.
 
 ## How it works
 
-```mermaid
-flowchart TB
-    subgraph S1["1 · Capture"]
-        direction LR
-        A["RTL-SDR<br/>1.5 MS/s, 8-bit"] --> B["Low-pass,<br/>keep 1 sample in 8"] --> C["IQ .wav<br/>187.5 kHz"]
-    end
-    subgraph S2["2 · Demodulate"]
-        direction LR
-        D["Limit spikes<br/>and tones"] --> E["Resample and<br/>matched filter"] --> F["Carrier and<br/>symbol timing"] --> G["Soft<br/>symbols"]
-    end
-    subgraph S3["3 · Correct errors"]
-        direction LR
-        H["Viterbi<br/>K=7, rate 1/2"] --> I["Undo differential<br/>coding, find sync"] --> J["Derandomise"] --> K["Reed-Solomon<br/>(255,223) ×4"]
-    end
-    subgraph S4["4 · Build the picture"]
-        direction LR
-        L["CCSDS<br/>packets"] --> M["Huffman and<br/>inverse DCT"] --> N["Channels and<br/>colour pictures"] --> O["Map from orbit<br/>and time stamps"]
-    end
-    S1 --> S2 --> S3 --> S4
-```
+![Block diagram in four stages: capture, demodulate, correct errors, build the picture](docs/block_diagram.svg)
 
 The diagram shows the OQPSK path that Meteor-M2 3 and M2 4 need. A QPSK recording
 skips the spike and tone limiters and the differential step, and uses a Gardner

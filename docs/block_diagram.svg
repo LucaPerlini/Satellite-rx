@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 384" width="1000" height="384" font-family="Helvetica, Arial, sans-serif">
+<title>Block diagram of the receiver, from the dongle to the map</title>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="#666666"/></marker></defs>
+<rect width="1000" height="384" fill="#ffffff"/>
+<text x="14" y="47" font-size="15" font-weight="bold" fill="#191919">1  Capture</text>
+<rect x="150" y="14" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="241.0" y="38" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">RTL-SDR</text>
+<text x="241.0" y="57" font-size="13" text-anchor="middle" fill="#555555">1.5 MS/s, 8-bit</text>
+<path d="M334 42H358" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="360" y="14" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="451.0" y="38" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Low-pass filter</text>
+<text x="451.0" y="57" font-size="13" text-anchor="middle" fill="#555555">keep 1 sample in 8</text>
+<path d="M544 42H568" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="570" y="14" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="661.0" y="38" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">IQ recording</text>
+<text x="661.0" y="57" font-size="13" text-anchor="middle" fill="#555555">187.5 kHz .wav</text>
+<path d="M661.0 72V88H241.0V104" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="14" y="139" font-size="15" font-weight="bold" fill="#191919">2  Demodulate</text>
+<rect x="150" y="106" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="241.0" y="130" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Limit noise</text>
+<text x="241.0" y="149" font-size="13" text-anchor="middle" fill="#555555">spikes and tones</text>
+<path d="M334 134H358" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="360" y="106" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="451.0" y="130" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Matched filter</text>
+<text x="451.0" y="149" font-size="13" text-anchor="middle" fill="#555555">after resampling</text>
+<path d="M544 134H568" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="570" y="106" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="661.0" y="130" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Carrier + timing</text>
+<text x="661.0" y="149" font-size="13" text-anchor="middle" fill="#555555">from two spectral lines</text>
+<path d="M754 134H778" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="780" y="106" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="871.0" y="130" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Soft symbols</text>
+<text x="871.0" y="149" font-size="13" text-anchor="middle" fill="#555555">72 000 per second</text>
+<path d="M871.0 164V180H241.0V196" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="14" y="231" font-size="15" font-weight="bold" fill="#191919">3  Correct errors</text>
+<rect x="150" y="198" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="241.0" y="222" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Viterbi</text>
+<text x="241.0" y="241" font-size="13" text-anchor="middle" fill="#555555">K=7, rate 1/2</text>
+<path d="M334 226H358" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="360" y="198" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="451.0" y="222" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Frame sync</text>
+<text x="451.0" y="241" font-size="13" text-anchor="middle" fill="#555555">differential undone</text>
+<path d="M544 226H568" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="570" y="198" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="661.0" y="222" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Derandomise</text>
+<text x="661.0" y="241" font-size="13" text-anchor="middle" fill="#555555">CCSDS sequence</text>
+<path d="M754 226H778" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="780" y="198" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="871.0" y="222" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Reed-Solomon</text>
+<text x="871.0" y="241" font-size="13" text-anchor="middle" fill="#555555">(255,223), 4 deep</text>
+<path d="M871.0 256V272H241.0V288" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="14" y="323" font-size="15" font-weight="bold" fill="#191919">4  Build picture</text>
+<rect x="150" y="290" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="241.0" y="314" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">CCSDS packets</text>
+<text x="241.0" y="333" font-size="13" text-anchor="middle" fill="#555555">one stream per channel</text>
+<path d="M334 318H358" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="360" y="290" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="451.0" y="314" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Image decoding</text>
+<text x="451.0" y="333" font-size="13" text-anchor="middle" fill="#555555">Huffman, inverse DCT</text>
+<path d="M544 318H568" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="570" y="290" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="661.0" y="314" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Pictures</text>
+<text x="661.0" y="333" font-size="13" text-anchor="middle" fill="#555555">fill gaps, mix colours</text>
+<path d="M754 318H778" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="780" y="290" width="182" height="56" rx="6" fill="#eaf2fd" stroke="#257de0"/>
+<text x="871.0" y="314" font-size="15" font-weight="bold" text-anchor="middle" fill="#191919">Map</text>
+<text x="871.0" y="333" font-size="13" text-anchor="middle" fill="#555555">from orbit and time</text>
+</svg>
