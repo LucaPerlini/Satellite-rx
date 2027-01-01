@@ -79,3 +79,14 @@ def test_packets_are_put_back_together():
 def test_packet_header():
     p = parse_packet(picture_to_packets(sample_picture(1), apid=68)[3])
     assert (p["apid"], p["seq"], p["ms"], p["data"][0]) == (68, 3, 40_000_000, 42)
+
+
+@pytest.mark.parametrize("before", [0, 100, 4095, 4096, 4097])
+def test_no_frame_is_lost_wherever_the_first_one_starts(before):
+    """`before` = bits before the first frame. 4096 (half a frame) lost 5 of 12."""
+    frames = random_frames(12)
+    bits = np.r_[np.random.default_rng(0).integers(0, 2, before), frames_to_bits(frames)]
+    soft = qpsk_soft_bits(bits_to_symbols(bits))
+    for decoder in (decode_all_frames, decode_frames_smart):
+        got, _ = decoder(soft, 0, False)
+        assert same_frames(got, frames), decoder.__name__

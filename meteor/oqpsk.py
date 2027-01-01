@@ -180,8 +180,8 @@ def decode_oqpsk_frames(soft):
     the cases on a short piece, then decode everything with those that show
     sync words (more than one, if the phase slipped during the recording)."""
     from meteor.fec import viterbi_decode
-    from meteor.frames import (asm_correlation, find_cadus, decode_cadu,
-                               CADU_BITS)
+    from meteor.frames import (already_have, asm_correlation, find_cadus,
+                               decode_cadu, CADU_BITS)
     i, q = soft[:, 0], soft[:, 1]
     cases = []
     for sign in (1, -1):
@@ -189,7 +189,7 @@ def decode_oqpsk_frames(soft):
             cases.append(np.stack([a, sign * b], axis=1))
             cases.append(np.stack([sign * b, a], axis=1))
 
-    good = {}                                  # frame slot -> frame bytes
+    good = {}                                  # start position -> frame bytes
     stats = dict(ok=0, expected=len(soft) // CADU_BITS, from_slip=0, n_sync=0)
     tests = [int(p) for p in np.linspace(0, max(len(soft) - 20000, 0), 10)]
     for case in cases:
@@ -200,11 +200,10 @@ def decode_oqpsk_frames(soft):
         stats["n_sync"] += hits
         bits = undo_differential(viterbi_decode(case))
         for start, inverted in find_cadus(bits, min_corr=26):
-            slot = int(round(start / CADU_BITS))
-            if slot in good or inverted:       # NRZ-M is never inverted
+            if inverted or already_have(good, start):    # NRZ-M is never inverted
                 continue
             frame, rs = decode_cadu(bits, start, inverted)
             if min(rs) >= 0:                   # all 4 codewords OK
-                good[slot] = frame
+                good[start] = frame
     stats["ok"] = len(good)
     return [good[k] for k in sorted(good)], stats
