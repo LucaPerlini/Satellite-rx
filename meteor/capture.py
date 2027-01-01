@@ -87,9 +87,13 @@ def record_wav(path, freq_hz, seconds, gain):
             n_done += len(iq)
             if n_done % (SDR_SAMPLE_RATE * 30) < BLOCK:  # progress every ~30 s
                 print(f"  recorded {n_done / SDR_SAMPLE_RATE:5.0f} of {seconds:.0f} s")
+    except BaseException:                            # disk full, Ctrl+C...
+        proc.stdout.close()                          # rtl_sdr would wait forever
+        proc.terminate()                             # for us to read: stop it
+        raise
     finally:
-        out.close()
         proc.wait()
+        out.close()
 
     got_s = n_done / SDR_SAMPLE_RATE
     if got_s < 1:

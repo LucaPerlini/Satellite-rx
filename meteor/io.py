@@ -3,10 +3,17 @@ import scipy.io.wavfile as wav
 import matplotlib.pyplot as plt
 from datetime import datetime
 
+def to_complex(data):
+    """ Wav samples with shape (N,2) -> complex: column 0 = I, column 1 = Q """
+    if data.ndim != 2 or data.shape[1] != 2:
+        raise ValueError("this is not an IQ recording: it needs 2 channels (left = I, right = Q)")
+    zero = 128 if data.dtype == np.uint8 else 0    # 8-bit wavs go from 0 to 255, so 128 = zero
+    return (data[:,0].astype(np.float32) - zero) +1j * (data[:,1].astype(np.float32) - zero)
+
 def load_iq(path):
     """ Load a complex IQ recording from a stereo Wav (L=I, R=Q) """
     fs, data = wav.read(path) #data = samples with shape (N,2)
-    iq = data[:,0].astype(np.float32) +1j * data[:,1].astype(np.float32) #column 0 = I, column 1 = Q -> complex
+    iq = to_complex(data)
     iq /= np.max(np.abs(iq)) #normalize so the biggest sample is 1
     return fs, iq
 
@@ -23,7 +30,7 @@ def load_iq_segment(path, start_s, duration_s):
     a = int(start_s * fs)
     b = int((start_s + duration_s) * fs)
     piece = data[a:b]                      # only now these samples are read
-    iq = piece[:,0].astype(np.float32) +1j * piece[:,1].astype(np.float32)
+    iq = to_complex(piece)
     iq /= np.max(np.abs(iq)) + 1e-12       # normalize (+tiny value avoids /0)
     return fs, iq
 

@@ -91,6 +91,7 @@ def record_and_decode(sat, seconds, decode=True, gain=None, force=False):
 
 def cmd_decode(args):
     from meteor.pipeline import decode_file
+    from meteor.products import RECIPES
     sat = satellite_of(args)
     if sat and args.modulation:
         # qpsk = the old Meteor-M2, whose clock runs on Moscow time
@@ -107,11 +108,15 @@ def cmd_decode(args):
         if m:
             pass_start = datetime.strptime(m.group(1), "%Y%m%d_%H%M").astimezone(timezone.utc)
     recipes = args.rgb.split(",") if args.rgb else None
+    for name in recipes or []:          # a typo must not show up after the decode
+        if name not in RECIPES:
+            raise SystemExit(f"No RGB recipe '{name}'. Known: {', '.join(RECIPES)}")
     if args.time_offset is not None:
         config.GEOREF_TIME_OFFSET_S = args.time_offset
     decode_file(args.wav, sat=sat, start_s=args.start, duration_s=args.duration,
                 pass_start=pass_start, recipes=recipes,
-                time_known=not (args.date and " " not in args.date))
+                time_known=not (args.date and " " not in args.date),
+                modulation=args.modulation)
 
 
 def cmd_gain(args):

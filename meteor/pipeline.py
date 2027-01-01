@@ -164,7 +164,7 @@ def save_png(fname, img, log):
 
 
 def decode_file(path, sat=None, start_s=0, duration_s=None, out_folder=None,
-                pass_start=None, recipes=None, time_known=True):
+                pass_start=None, recipes=None, time_known=True, modulation=None):
     """Decode a recorded IQ .wav (stereo, left = I, right = Q, any sample
     rate) into a pass folder (see the top of this file).
       sat        : satellite profile from config.SATELLITES (symbol rate,
@@ -172,12 +172,13 @@ def decode_file(path, sat=None, start_s=0, duration_s=None, out_folder=None,
       pass_start : UTC datetime of the recording start (date for the map).
       recipes    : RGB recipe names (default config.RGB_RECIPES).
       time_known : False if pass_start is only a date (no time check).
+      modulation : "qpsk" or "oqpsk" (default: the satellite's, else qpsk).
     Never gives up because of a bad chunk: whatever decoded is saved.
     Returns a summary dict (also used for the notification)."""
     t0 = time.time()
     log = Log()
     symbol_rate = sat["symbol_rate"] if sat else config.SYMBOL_RATE
-    modulation = sat.get("modulation", "qpsk") if sat else "qpsk"
+    modulation = modulation or (sat.get("modulation", "qpsk") if sat else "qpsk")
     fs, length_s = wav_info(path)
     stop_s = length_s if duration_s is None else min(length_s, start_s + duration_s)
     out_folder = out_folder or output_folder(path)
@@ -188,8 +189,10 @@ def decode_file(path, sat=None, start_s=0, duration_s=None, out_folder=None,
 
     packets, infos = [], []
     t = start_s
-    while stop_s - t > 2 * OVERLAP_S:              # ignore a tiny leftover
-        n = min(config.CHUNK_S + OVERLAP_S, stop_s - t)
+    while t < stop_s:
+        n = config.CHUNK_S + OVERLAP_S
+        if stop_s - (t + n) < 2 * OVERLAP_S:       # only a tiny piece would be
+            n = stop_s - t                         # left: take it in this chunk
         log(f"[{time.time()-t0:5.0f}s] chunk {t:.0f}-{t+n:.0f} s")
         try:
             fs, iq = load_iq_segment(path, t, n)
@@ -199,6 +202,8 @@ def decode_file(path, sat=None, start_s=0, duration_s=None, out_folder=None,
             infos.append(info)
         except Exception as e:                     # a bad chunk must not
             log(f"    ERROR in this chunk, skipped: {e!r}")   # kill the pass
+        if t + n >= stop_s:
+            break
         t += config.CHUNK_S
 
     packets = clean_packets(packets)
@@ -246,6 +251,8 @@ def decode_file(path, sat=None, start_s=0, duration_s=None, out_folder=None,
                 log(f"  map skipped: {e}")
     else:
         log("No image decoded (no signal, or too weak). See the numbers above.")
+        if sat is None and modulation == "qpsk":
+            log("M2 3 and M2 4 send OQPSK: for them add --sat 'M2 3' or --sat 'M2 4'.")
 
     # --- summary + log.txt -------------------------------------------------
     ok = sum(i["ok"] for i in infos)
