@@ -19,8 +19,8 @@ orbit. The grey bands are parts where the signal faded.*
 | Modulation | OQPSK, 72 000 symbols/s | QPSK, 72 000 symbols/s |
 | Frames passing Reed-Solomon | 1751, all between minutes 4 and 9 of the recording | 949 of about 951 |
 | Best minute | 553 of about 553 frames | 552 of about 553 frames |
-| Picture received | 85 to 87 % of each channel | 97 to 98 % of each channel |
-| EVM (error vector magnitude) | 43 % (median of the minutes with frames) | 24 to 27 % |
+| Picture received | 85 to 87 % of each channel | 98 % of each channel |
+| EVM (error vector magnitude) | 43 % (median of the minutes with frames) | 23 to 27 % |
 
 In the best minute of my own pass the symbols are still very noisy (EVM 41 %), yet every
 frame is recovered. That is the error correction at work.
@@ -37,7 +37,7 @@ timing loop and a decision-directed carrier loop.
 |---|---|
 | Capture, gain choice, pass prediction | `capture.py`, `gain.py`, `passes.py` |
 | Demodulate OQPSK | `oqpsk.py`, `resample.py` |
-| Demodulate QPSK | `resample.py`, `carrier.py`, `timing.py`, `tracking.py` (`fast.py` has faster copies of the loops) |
+| Demodulate QPSK | `resample.py`, `carrier.py`, `timing.py`, `tracking.py` (`compiled.py` has fast versions of the loops) |
 | Correct errors, build packets | `fec.py`, `frames.py` |
 | Pictures and maps | `image.py`, `products.py`, `georef.py` |
 | Run everything | `pipeline.py`, `__main__.py`, settings in `config.py` |
@@ -97,6 +97,30 @@ the same recording:
 
 *Both are turned north up, because the satellite was flying north. The infrared contrast
 is stretched. Coloured blocks are places where only one of the two channels arrived.*
+
+## Speed and tests
+
+Python is slow at loops that handle one symbol at a time, so numba compiles the three
+slowest ones to machine code. The easy-to-read versions stay in the repository, and the
+receiver uses `fast.py` and `fec.py` instead when numba is missing.
+
+| Loop | Readable version | Compiled | Speed-up |
+|---|---|---|---|
+| Gardner timing | 3327 ns per symbol | 46 ns | 73× |
+| Carrier loop | 10 235 ns per symbol | 37 ns | 275× |
+| Viterbi decoder | 1765 ns per symbol | 54 ns | 33× |
+
+My whole 15-minute pass now decodes in 3 min 46 s, maps included, with at most 1.9 GB of
+memory. All times are from one run on a laptop with an Intel i5-6300U, and change a little
+from run to run. `python scripts/09_speed.py` measures the loops again.
+
+There are 73 tests. `tests/transmitter.py` is a small Meteor satellite in software: it
+sends known frames and pictures, and the tests compare them with what the receiver gets.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
 
 ## Try it
 

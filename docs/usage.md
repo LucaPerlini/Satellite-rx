@@ -78,8 +78,8 @@ short ones (up to `FILL_MAX_LINES`) are interpolated from the rows above
 and below.
 
 It works through the file in 60-second chunks, so the RAM it needs does not
-grow with the length of the recording. Decoding a minute of an OQPSK pass
-peaked at about 4 GB; set `CHUNK_S` lower if that is too much.
+grow with the length of the recording. Decoding a 15-minute OQPSK pass
+peaked at 1.9 GB; set `CHUNK_S` lower if that is too much.
 `log.txt` says how long each decode took.
 
 ### passes
@@ -204,9 +204,10 @@ symbol rate, modulation and clock. `passes` and `auto` pick it up automatically.
   the QPSK sample recording doesn't use it (tested: 0 sync words). `decode_frames_smart` now
   decodes the second rotation only around frames that were lost, which is
   faster and finds the same frames.
-- **Speed:** `meteor/fast.py` has faster, lower-memory copies of the
-  sample-by-sample loops and the matched filter; the pipeline uses those.
-  `python scripts/07_check_fast.py` compares them with the
+- **Speed:** `meteor/compiled.py` has the slowest loops compiled with numba, and
+  `meteor/fast.py` has lower-memory copies of the other steps; the pipeline uses
+  those. Without numba it falls back to plain Python.
+  `python scripts/07_check_fast.py` compares `fast.py` with the
   readable originals in `timing.py` and `tracking.py`.
 - **Map accuracy:** the map uses the packet time stamps and the TLE. The
   stamps are in UTC on M2 3 and M2 4 and in Moscow time on the old Meteor-M2

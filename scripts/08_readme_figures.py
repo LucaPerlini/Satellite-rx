@@ -59,7 +59,7 @@ def qpsk_stages(iq, fs):
     filtered = iq[::config.OUT_SPS]                     # one sample per symbol, no sync
     iq = derotate(iq, fs, coarse_freq_offset(iq, fs))
     timed = gardner_timing_fast(to_2sps(iq, config.OUT_SPS), mu_gain=0.01)
-    tracked = dd_carrier_tracking_fast(timed, alpha=0.01, beta=0.001)
+    tracked = dd_carrier_tracking_fast(timed, alpha=0.01, beta=0.00005)
     return filtered, timed, tracked
 
 
