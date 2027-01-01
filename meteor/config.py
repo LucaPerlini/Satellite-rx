@@ -73,7 +73,7 @@ GAIN_FALLBACK = 40            # used if tuning fails
 # Decoding and pictures
 # ===========================================================================
 CHUNK_S = 60                  # decode this many seconds at a time. Smaller =
-                              # less RAM (30 s -> ~0.9 GB, 60 s -> ~1.6 GB)
+                              # less RAM (30 s -> ~1 GB, 60 s -> ~1.8 GB)
 FILL_GAPS = True              # fill pieces lost with missing frames
 FILL_MAX_LINES = 4            # interpolate gaps up to 4 lines (32 rows, ~5 s);
                               # longer gaps are painted flat grey, not invented

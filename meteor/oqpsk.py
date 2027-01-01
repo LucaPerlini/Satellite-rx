@@ -18,12 +18,15 @@ So one measurement replaces the Gardner loop AND the carrier loop.
 """
 import numpy as np
 
-from meteor.resample import resample_to_sps, matched_filter
+from scipy.signal import oaconvolve
+
+from meteor.resample import resample_to_sps, rrc_taps
 
 SPS = 8              # samples per symbol, so half a symbol is 4 samples
 BLOCK = 512          # symbols per phase/timing measurement (~7 ms)
 CLEAR_DB = 15        # lines higher than this are a real signal (noise: up to ~14)
 MAX_OFFSET = 8000    # look for the carrier within +-8 kHz
+PIECE = 256 * BLOCK * SPS    # samples handled at a time, to use less memory
 
 
 def limit_spikes(iq):
@@ -117,13 +120,23 @@ def follow_doppler(times, offsets, db):
     return near.max(axis=1) > CLEAR_DB, offsets[near.argmax(axis=1)]
 
 
+def read_between(x, t):
+    """Value of x at the positions t, which fall between two samples:
+    a straight line from one to the next."""
+    t = np.clip(t, 0, len(x) - 1.001)
+    k = t.astype(int)                          # the sample just before
+    part = t - k                               # how far towards the next, 0..1
+    return (1 - part) * x[k] + part * x[k + 1]
+
+
 def oqpsk_symbols(iq, fs, symbol_rate):
     """IQ samples -> (symbols, carrier offset in Hz).
     Returns (None, 0) if the lines are never clear: no signal here."""
     iq = limit_tones(limit_spikes(iq), fs)
     iq, fs = resample_to_sps(iq, fs, symbol_rate, SPS)
-    iq = matched_filter(iq, SPS, beta=0.5)
-    n = np.arange(len(iq))
+    # the matched filter of resample.py, but in short pieces and with 32-bit
+    # numbers: 24 bits of precision are plenty, the dongle only gives 8
+    iq = oaconvolve(iq, rrc_taps(SPS, 16, 0.5).astype(np.float32), mode="same")
 
     # 1. carrier frequency every half second. The signal can fade or start
     #    late, so trust only the moments where the lines are clear, and draw
@@ -136,23 +149,33 @@ def oqpsk_symbols(iq, fs, symbol_rate):
     if ok.sum() < 3:
         return None, 0.0
     degree = min(3, ok.sum() // 4)                         # few points: simpler curve
-    curve = np.polyfit(t_f[ok], f[ok], degree)
-    t = np.clip(n / fs, t_f[ok].min(), t_f[ok].max())      # no guessing outside them
-    if degree:                                             # ... but keep the slope at the ends
-        slope = np.polyder(np.poly1d(curve))
-        f_now = np.polyval(curve, t) + np.polyval(slope, t) * np.clip(n / fs - t, -2, 2)
-    else:
-        f_now = np.polyval(curve, t)
-    iq = iq * np.exp(-2j * np.pi * np.cumsum(f_now) / fs)
+    curve = np.poly1d(np.polyfit(t_f[ok], f[ok], degree))
+    first, last = t_f[ok].min(), t_f[ok].max()
 
-    # 2. the two lines are now at +-symbol_rate: measure them in each block
+    # One minute of signal is 36 million samples. So steps 2 and 3 work on
+    # pieces of 1 million, and only keep what they need from each.
+
+    # 2. remove the frequency. Then the two lines are at +-symbol_rate:
+    #    measure them in each block
     size = BLOCK * SPS
     blocks = len(iq) // size
-    iq, n = iq[:blocks * size], n[:blocks * size]
-    squared = iq ** 2
-    turn = np.exp(-2j * np.pi * n / SPS)
-    upper = (squared * turn).reshape(blocks, size).mean(axis=1)
-    lower = (squared * turn.conj()).reshape(blocks, size).mean(axis=1)
+    iq = iq[:blocks * size]
+    turn = np.exp(-2j * np.pi * np.arange(size) / SPS)
+    upper, lower = np.zeros(blocks, complex), np.zeros(blocks, complex)
+    angle = 0.0                                # where the last piece stopped
+    for a in range(0, len(iq), PIECE):
+        piece = iq[a:a + PIECE]
+        now = (a + np.arange(len(piece))) / fs
+        t = np.clip(now, first, last)          # no guessing outside them
+        # ... but keep the slope for 2 seconds at the ends
+        f_now = curve(t) + curve.deriv()(t) * np.clip(now - t, -2, 2)
+        angles = angle + 2 * np.pi * np.cumsum(f_now) / fs
+        angle = angles[-1]
+        piece *= np.exp(-1j * angles)          # changes iq itself
+        squared = (piece ** 2).reshape(-1, size)
+        k = a // size
+        upper[k:k + len(squared)] = (squared * turn).mean(axis=1)
+        lower[k:k + len(squared)] = (squared * turn.conj()).mean(axis=1)
     window = np.hanning(11)                    # average over nearby blocks
     phase = np.unwrap(np.angle(np.convolve(upper * lower, window, "same"))) / 4
     back = np.exp(-2j * phase)
@@ -161,10 +184,12 @@ def oqpsk_symbols(iq, fs, symbol_rate):
     centre = (np.arange(blocks) + 0.5) * size
 
     # 3. remove the phase, then read I on time and Q half a symbol later
-    iq = iq * np.exp(-1j * np.interp(n, centre, phase))
+    for a in range(0, len(iq), PIECE):
+        piece = iq[a:a + PIECE]
+        piece *= np.exp(-1j * np.interp(a + np.arange(len(piece)), centre, phase))
     t = np.arange(1, blocks * BLOCK - 2) * SPS
     t = t + np.interp(t, centre, delay)
-    symbols = np.interp(t, n, iq.real) + 1j * np.interp(t + SPS / 2, n, iq.imag)
+    symbols = read_between(iq.real, t) + 1j * read_between(iq.imag, t + SPS / 2)
     return symbols, float(np.median(f))
 
 
