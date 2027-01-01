@@ -74,7 +74,7 @@ def decode_chunk(iq, fs, symbol_rate, log=print, modulation="qpsk"):
     iq = derotate_lowmem(iq, fs, f_off)       # = derotate, less memory
     symbols = gardner_timing_fast(to_2sps(iq, config.OUT_SPS), mu_gain=0.01)
     del iq
-    symbols = dd_carrier_tracking_fast(symbols, alpha=0.01, beta=0.001)
+    symbols = dd_carrier_tracking_fast(symbols, alpha=0.01, beta=0.00005)
     info = dict(evm=evm(symbols), freq_offset=f_off, ok=0,
                 expected=len(symbols) // 8192, from_slip=0)
 

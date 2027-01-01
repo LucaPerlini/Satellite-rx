@@ -14,6 +14,6 @@ iq = matched_filter(iq, OUT_SPS, beta=0.6, span=16)
 iq = derotate(iq, fs, coarse_freq_offset(iq, fs))
 
 symbols = gardner_timing(to_2sps(iq, OUT_SPS), mu_gain=0.01)
-symbols = dd_carrier_tracking(symbols, alpha=0.01, beta=0.001)
+symbols = dd_carrier_tracking(symbols, alpha=0.01, beta=0.00005)
 print(f"EVM: {evm(symbols):.1f}%")
 plot_constellation(symbols[3_000_000:3_020_000])

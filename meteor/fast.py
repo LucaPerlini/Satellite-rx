@@ -19,7 +19,7 @@ import math
 import numpy as np
 
 
-def dd_carrier_tracking_fast(symbols, alpha=0.01, beta=0.001, block=1 << 18):
+def dd_carrier_tracking_fast(symbols, alpha=0.01, beta=0.00005, block=1 << 18):
     """Same as tracking.dd_carrier_tracking (works on 262144 symbols at a
     time, to keep the Python lists small)."""
     s = symbols / np.sqrt(np.mean(np.abs(symbols) ** 2))

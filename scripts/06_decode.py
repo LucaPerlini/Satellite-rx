@@ -32,7 +32,7 @@ iq, fs = resample_to_sps(iq, fs, SYMBOL_RATE, OUT_SPS)
 iq = matched_filter(iq, OUT_SPS, beta=0.6, span=16)
 iq = derotate(iq, fs, coarse_freq_offset(iq, fs))
 symbols = gardner_timing(to_2sps(iq, OUT_SPS), mu_gain=0.01)
-symbols = dd_carrier_tracking(symbols, alpha=0.01, beta=0.001)
+symbols = dd_carrier_tracking(symbols, alpha=0.01, beta=0.00005)
 print(f"[{time.time()-t0:5.1f}s] {len(symbols)} symbols")
 
 # --- step 6a: soft bits + phase ambiguity ---------------------------------

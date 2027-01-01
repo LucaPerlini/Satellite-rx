@@ -6,8 +6,13 @@ def qpsk_decision(x):
     return (np.sign(x.real) + 1j * np.sign(x.imag)) / np.sqrt(2)
 
 
-def dd_carrier_tracking(symbols, alpha=0.01, beta=0.001):
-    """Decision-directed carrier/phase tracking loop (PI controller)."""
+def dd_carrier_tracking(symbols, alpha=0.01, beta=0.00005):
+    """Decision-directed carrier/phase tracking loop (PI controller).
+
+    alpha corrects the phase, beta the frequency. Together they decide how the
+    loop settles, like a car's shock absorber: damping = alpha / (2 sqrt(beta)).
+    About 0.7 is the usual choice. With beta = 0.001 it was 0.16, so the loop
+    kept swinging and lost the signal when there was noise. 0.00005 gives 0.71."""
     s = symbols / np.sqrt(np.mean(np.abs(symbols) ** 2))   # normalize power
     out = np.zeros_like(s)
     phase = 0.0

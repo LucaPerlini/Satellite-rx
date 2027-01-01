@@ -72,3 +72,15 @@ def test_fast_copies_match_the_readable_ones():
     sym = gardner_timing(a2)
     assert np.allclose(sym, gardner_timing_fast(a2), atol=1e-12)
     assert np.allclose(dd_carrier_tracking(sym), dd_carrier_tracking_fast(sym), atol=1e-9)
+
+
+def test_carrier_loop_survives_noise():
+    """At 4 dB the loop must keep the right corner of the QPSK square. With the
+    old beta = 0.001 it swung too much and kept slipping to another one."""
+    sent = random_qpsk(100_000)
+    rng = np.random.default_rng(2)
+    noise = rng.normal(size=(len(sent), 2)) @ [1, 1j] * np.sqrt(1 / 10 ** 0.4)
+    turning = np.exp(2j * np.pi * 1e-5 * np.arange(len(sent)))     # small offset left
+    got = dd_carrier_tracking_fast(sent * turning + noise)
+    angle = np.angle(np.mean((got * np.conj(sent))[20_000:].reshape(-1, 1000), axis=1))
+    assert np.ptp(np.unwrap(angle)) < 0.5                      # radians, a slip is 1.57
